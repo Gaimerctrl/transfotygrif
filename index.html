@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Трансфотограф — база даних та фотогалерея міського транспорту</title>
+  <meta name="description" content="База даних і фотогалерея трамваїв, тролейбусів, метро та електробусів">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚎</text></svg>">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="common.js"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="wrap top-in">
+      <button class="burger" id="burger" aria-label="Меню">☰</button>
+      <a href="#/" class="logo"><span class="logo-mark">ТФ</span><span><b>Трансфотограф</b><small>база даних · фотогалерея</small></span></a>
+      <form class="top-search" id="topSearch">
+        <input name="q" placeholder="Номер ТС, місто або модель…" autocomplete="off">
+        <button>Пошук</button>
+      </form>
+      <nav class="top-user" id="topUser"></nav>
+    </div>
+  </header>
+
+  <div class="wrap layout">
+    <aside class="side" id="side">
+      <div class="side-block">
+        <h4>База ТС</h4>
+        <a href="#/models/tram">🚋 Трамвай</a>
+        <a href="#/models/trolleybus">🚎 Тролейбус</a>
+        <a href="#/models/metro">🚇 Метро</a>
+        <a href="#/models/electrobus">🔋 Електробус</a>
+        <a href="#/models/bus">🚌 Автобус</a>
+        <a href="#/models/funicular">🚠 Фунікулер</a>
+      </div>
+      <div class="side-block">
+        <h4>Фотогалерея</h4>
+        <a href="#/new">Нові фотографії</a>
+        <a href="#/popular">Популярні за добу</a>
+        <a href="#/cities">Міста</a>
+        <a href="#/comments">Останні коментарі</a>
+      </div>
+      <div class="side-block">
+        <h4>Пошук</h4>
+        <a href="#/search">Пошук ТС</a>
+        <a href="#/authors">Автори</a>
+      </div>
+      <div class="side-block">
+        <h4>Допомога</h4>
+        <a href="#/rules">Правила сайту</a>
+        <a href="#/upload" class="side-cta">＋ Додати фото</a>
+      </div>
+    </aside>
+
+    <main id="app"><div class="loading">Завантаження…</div></main>
+  </div>
+
+  <footer class="foot">
+    <div class="wrap">© <span id="year"></span> Трансфотограф · Фото належать їхнім авторам</div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

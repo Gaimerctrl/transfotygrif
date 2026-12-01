@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Адмінка — Трансфотограф</title>
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛠</text></svg>">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="common.js"></script>
+</head>
+<body class="admin">
+  <header class="top">
+    <div class="wrap top-in">
+      <a href="index.html" class="logo"><span class="logo-mark">ТФ</span><span><b>Адмінка</b><small>Трансфотограф</small></span></a>
+      <nav class="top-user" id="who"></nav>
+    </div>
+  </header>
+  <div class="wrap">
+    <nav class="tabs admin-tabs" id="tabs" hidden>
+      <a href="#mod">🕓 Модерація <span id="pendCnt" class="cnt"></span></a>
+      <a href="#vehicles">🚎 ТС</a>
+      <a href="#models">📐 Моделі</a>
+      <a href="#cities">🏙 Міста</a>
+      <a href="#depots">🏭 Депо</a>
+      <a href="#countries">🌍 Країни</a>
+      <a href="#photos">🖼 Фото</a>
+      <a href="#comments">💬 Коментарі</a>
+      <a href="#users" id="usersTab" hidden>👥 Користувачі</a>
+    </nav>
+    <main id="adm"><div class="loading">Завантаження…</div></main>
+  </div>
+  <script src="admin.js"></script>
+</body>
+</html>
