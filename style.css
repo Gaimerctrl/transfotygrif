@@ -194,3 +194,4 @@ label.inline { display: inline-flex; gap: 8px; align-items: center; margin-botto
   .top-user .btn.sm { padding: 5px 9px; }
   h1 { font-size: 22px; }
 }
+.code-input { font-size: 26px; letter-spacing: 8px; text-align: center; font-variant-numeric: tabular-nums; }
