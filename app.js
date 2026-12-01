@@ -357,7 +357,56 @@ async function viewUser(id) {
     <h2>Фотографії (${photos?.length || 0})</h2>${grid(photos)}`;
 }
 
-// ---------- обліковий запис ----------
+// ---------- обліковий запис (підтвердження кодом з email) ----------
+const CODE_INPUT = `<input name="code" required inputmode="numeric" autocomplete="one-time-code"
+  pattern="[0-9]{6,10}" maxlength="10" placeholder="••••••" class="code-input">`;
+
+// Форма введення коду з листа. type: 'signup' (реєстрація) або 'email' (вхід кодом)
+function viewCode(email, type = 'signup') {
+  app.innerHTML = `<div class="auth-box"><h1>Підтвердження пошти</h1>
+    <p>Ми надіслали код на <b>${esc(email)}</b>. Введіть його нижче.</p>
+    <form id="f" class="form">
+      <label>Код з листа ${CODE_INPUT}</label>
+      <button class="btn">Підтвердити</button>
+    </form>
+    <p class="muted">Не прийшов лист? Перевірте «Спам» або <button class="link" id="resend">надіслати код ще раз</button></p></div>`;
+  $('#f').code.focus();
+  $('#f').onsubmit = async e => {
+    e.preventDefault();
+    const { error } = await sb.auth.verifyOtp({ email, token: e.target.code.value.trim(), type });
+    if (error) return toast(otpErr(error), true);
+    toast('Пошту підтверджено!');
+    await Auth.load(); renderTopUser(); location.hash = '#/';
+  };
+  resendBtn(() => type === 'signup'
+    ? sb.auth.resend({ type: 'signup', email })
+    : sb.auth.signInWithOtp({ email, options: { shouldCreateUser: false } }));
+}
+
+// Кнопка «надіслати ще раз» з таймером 60 с (Supabase не дає слати частіше)
+function resendBtn(send) {
+  const btn = $('#resend');
+  let left = 0, timer;
+  const tick = () => {
+    btn.disabled = left > 0;
+    btn.textContent = left > 0 ? `надіслати ще раз (${left} с)` : 'надіслати код ще раз';
+    if (left-- <= 0) clearInterval(timer);
+  };
+  const start = () => { left = 60; clearInterval(timer); tick(); timer = setInterval(tick, 1000); };
+  start();
+  btn.onclick = async () => {
+    const { error } = await send();
+    if (error) return toast(errText(error), true);
+    toast('Новий код надіслано'); start();
+  };
+}
+
+function otpErr(e) {
+  const m = e?.message || '';
+  if (/expired|invalid|not found/i.test(m)) return 'Невірний або прострочений код';
+  return errText(e);
+}
+
 function viewLogin() {
   app.innerHTML = `<div class="auth-box"><h1>Вхід</h1>
     <form id="f" class="form">
@@ -365,13 +414,27 @@ function viewLogin() {
       <label>Пароль <input type="password" name="password" required autocomplete="current-password"></label>
       <button class="btn">Увійти</button>
     </form>
+    <p><button class="link" id="byCode">Увійти за кодом з пошти</button></p>
     <p><a href="#/register">Реєстрація</a> · <a href="#/reset">Забули пароль?</a></p></div>`;
-  $('#f').onsubmit = async e => {
+  const f = $('#f');
+  f.onsubmit = async e => {
     e.preventDefault();
-    const f = e.target;
-    const { error } = await sb.auth.signInWithPassword({ email: f.email.value.trim(), password: f.password.value });
+    const email = f.email.value.trim();
+    const { error } = await sb.auth.signInWithPassword({ email, password: f.password.value });
+    if (error && /Email not confirmed/i.test(error.message)) {
+      await sb.auth.resend({ type: 'signup', email });
+      toast('Пошту ще не підтверджено — ми надіслали новий код');
+      return viewCode(email, 'signup');
+    }
     if (error) return toast(errText(error), true);
     location.hash = '#/';
+  };
+  $('#byCode').onclick = async () => {
+    const email = f.email.value.trim();
+    if (!f.email.checkValidity() || !email) return toast('Спочатку введіть email', true);
+    const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: false } });
+    if (error) return toast(/not found|Signups not allowed/i.test(error.message) ? 'Акаунта з таким email немає' : errText(error), true);
+    viewCode(email, 'email');
   };
 }
 
@@ -388,40 +451,50 @@ function viewRegister() {
     e.preventDefault();
     const f = e.target;
     const username = f.username.value.trim();
+    const email = f.email.value.trim();
     const { data: taken } = await sb.from('profiles').select('id').eq('username', username).maybeSingle();
     if (taken) return toast('Цей нікнейм уже зайнятий', true);
-    const { data, error } = await sb.auth.signUp({
-      email: f.email.value.trim(), password: f.password.value,
-      options: { data: { username }, emailRedirectTo: location.origin + location.pathname }
-    });
+    const { data, error } = await sb.auth.signUp({ email, password: f.password.value, options: { data: { username } } });
     if (error) return toast(errText(error), true);
     if (data.session) { location.hash = '#/'; return; }
-    app.innerHTML = `<div class="auth-box"><h1>Майже готово!</h1><p>Ми надіслали лист на <b>${esc(f.email.value)}</b>. Перейдіть за посиланням у листі, щоб підтвердити пошту.</p></div>`;
+    viewCode(email, 'signup');
   };
 }
 
 function viewReset() {
   app.innerHTML = `<div class="auth-box"><h1>Відновлення пароля</h1>
-    <form id="f" class="form"><label>Email <input type="email" name="email" required></label>
-    <button class="btn">Надіслати посилання</button></form></div>`;
+    <form id="f" class="form"><label>Email <input type="email" name="email" required autocomplete="email"></label>
+    <button class="btn">Надіслати код</button></form></div>`;
   $('#f').onsubmit = async e => {
     e.preventDefault();
-    const { error } = await sb.auth.resetPasswordForEmail(e.target.email.value.trim(), { redirectTo: location.origin + location.pathname });
+    const email = e.target.email.value.trim();
+    const { error } = await sb.auth.resetPasswordForEmail(email);
     if (error) return toast(errText(error), true);
-    toast('Лист надіслано — перевірте пошту');
+    viewResetCode(email);
   };
 }
 
-function viewNewPass() {
+function viewResetCode(email) {
   app.innerHTML = `<div class="auth-box"><h1>Новий пароль</h1>
-    <form id="f" class="form"><label>Новий пароль <input type="password" name="p" minlength="6" required autocomplete="new-password"></label>
-    <button class="btn">Зберегти</button></form></div>`;
+    <p>Якщо акаунт з <b>${esc(email)}</b> існує, ми надіслали на нього код.</p>
+    <form id="f" class="form">
+      <label>Код з листа ${CODE_INPUT}</label>
+      <label>Новий пароль <input type="password" name="p" minlength="6" required autocomplete="new-password"></label>
+      <button class="btn">Змінити пароль</button>
+    </form>
+    <p class="muted">Не прийшов лист? <button class="link" id="resend">надіслати код ще раз</button></p></div>`;
+  $('#f').code.focus();
   $('#f').onsubmit = async e => {
     e.preventDefault();
-    const { error } = await sb.auth.updateUser({ password: e.target.p.value });
-    if (error) return toast(errText(error), true);
-    toast('Пароль змінено'); location.hash = '#/';
+    const f = e.target;
+    const { error } = await sb.auth.verifyOtp({ email, token: f.code.value.trim(), type: 'recovery' });
+    if (error) return toast(otpErr(error), true);
+    const r = await sb.auth.updateUser({ password: f.p.value });
+    if (r.error) return toast(errText(r.error), true);
+    toast('Пароль змінено, ви увійшли');
+    await Auth.load(); renderTopUser(); location.hash = '#/';
   };
+  resendBtn(() => sb.auth.resetPasswordForEmail(email));
 }
 
 async function viewMe() {
@@ -587,7 +660,6 @@ const routes = [
   [/^login$/, viewLogin],
   [/^register$/, viewRegister],
   [/^reset$/, viewReset],
-  [/^newpass$/, viewNewPass],
   [/^me$/, viewMe],
   [/^upload$/, viewUpload],
   [/^rules$/, viewRules]
@@ -619,7 +691,6 @@ window.addEventListener('hashchange', router);
   if (!configOk()) { renderTopUser(); return needConfig(); }
   // (setTimeout — щоб не викликати Supabase всередині колбеку, інакше можливе зависання)
   sb.auth.onAuthStateChange(event => setTimeout(async () => {
-    if (event === 'PASSWORD_RECOVERY') { await Auth.load(); renderTopUser(); location.hash = '#/newpass'; return; }
     if (event === 'SIGNED_IN' || event === 'SIGNED_OUT' || event === 'USER_UPDATED') {
       const before = Auth.user?.id;
       await Auth.load(); renderTopUser();
